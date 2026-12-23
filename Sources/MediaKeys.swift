@@ -43,12 +43,15 @@ enum MediaKey: UInt32, CaseIterable {
 /// Não exige Acessibilidade nem Input Monitoring e não enxerga nenhuma outra tecla.
 final class MediaKeys {
     var handler: ((_ key: MediaKey, _ isRepeat: Bool, _ fine: Bool) -> Void)?
+    var microphoneHandler: (() -> Void)?
     private(set) var working = false
     private let log = Logger(subsystem: "local.dellvolume", category: "teclas")
     private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
     private var hotKeys: [UInt32: EventHotKeyRef] = [:]
+    private var microphoneKey: EventHotKeyRef?
     private var repeatTimer: Timer?
     private static let fineFlag: UInt32 = 100
+    private static let microphoneID: UInt32 = 200
 
     init() {
         var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
@@ -82,6 +85,17 @@ final class MediaKeys {
         log.notice("teclas=\(keys.count) remapeado=\(mapped) atalhos=\(self.hotKeys.count)")
     }
 
+    /// Fn (Globo) + Espaço, que é o que a tecla do gatinho do NuPhy Air75 envia. Não passa por remapeamento.
+    func setMicrophoneShortcut(_ on: Bool) {
+        if on, microphoneKey == nil {
+            let r = RegisterEventHotKey(UInt32(kVK_Space), UInt32(kEventKeyModifierFnMask), EventHotKeyID(signature: 0x44564F4C, id: Self.microphoneID), GetEventDispatcherTarget(), 0, &microphoneKey)
+            if r != noErr { log.error("atalho do microfone falhou: \(r)") }
+        } else if !on, let ref = microphoneKey {
+            UnregisterEventHotKey(ref)
+            microphoneKey = nil
+        }
+    }
+
     /// Acrescenta ou retira só as nossas trocas, preservando outros remapeamentos.
     private func remap(_ keys: Set<MediaKey>) -> Bool {
         let src = kIOHIDKeyboardModifierMappingSrcKey, dst = kIOHIDKeyboardModifierMappingDstKey
@@ -96,6 +110,10 @@ final class MediaKeys {
     }
 
     private func hotKey(_ id: UInt32, pressed: Bool) {
+        if id == Self.microphoneID {
+            if pressed { microphoneHandler?() }
+            return
+        }
         repeatTimer?.invalidate()
         let fine = id > Self.fineFlag
         guard pressed, let key = MediaKey(rawValue: fine ? id - Self.fineFlag : id) else { return }

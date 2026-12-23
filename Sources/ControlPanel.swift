@@ -16,6 +16,8 @@ final class PanelModel: ObservableObject {
     @Published var values: [VCP: Int] = [:]
     @Published var pending: Set<VCP> = []
     @Published var login = false
+    @Published var microphone = Microphone.Status.none
+    @Published var microphoneShortcut = false
     /// Enquanto o usuário arrasta, a resposta atrasada do monitor não deve puxar o controle de volta.
     var dragging = false
 
@@ -24,6 +26,8 @@ final class PanelModel: ObservableObject {
     var setBrightness: (Double) -> Void = { _ in }
     var setValue: (VCP, Int) -> Void = { _, _ in }
     var toggleLogin: () -> Void = {}
+    var toggleMicrophone: () -> Void = {}
+    var toggleMicrophoneShortcut: () -> Void = {}
     var openPage: () -> Void = {}
     var quit: () -> Void = {}
 
@@ -43,6 +47,13 @@ struct ControlPanel: View {
             header
             Divider()
             if let m = ready { controls(m); Divider() }
+            if model.microphone != .none {
+                let muted = model.microphone == .muted
+                row("Microphone", muted ? "mic.slash.fill" : "mic.fill") { toggle(!muted, model.toggleMicrophone) }
+                if model.microphone == .failed { Text("This microphone cannot be muted").font(.caption).foregroundStyle(.red) }
+                row("Mute with Fn + Space", "keyboard") { toggle(model.microphoneShortcut, model.toggleMicrophoneShortcut) }
+                Divider()
+            }
             row("Open at login", "power") { toggle(model.login, model.toggleLogin) }
             Button(action: model.quit) {
                 HStack(spacing: 10) { icon("xmark.circle"); Text("Quit DellVolume") }.contentShape(Rectangle())

@@ -4,7 +4,7 @@
 
 Um app pequeno para a barra de menus do macOS que faz as teclas normais de volume, mudo e brilho controlarem um **Dell S3225QC**, com um painel para os ajustes do próprio monitor.
 
-> **Feito para o Dell S3225QC** (Dell 32 Plus 4K QD-OLED), o único modelo testado. Outro Dell também funciona se informar os mesmos códigos de controle, e só os ajustes iguais aparecem. Com qualquer outro monitor, o app fica inativo e as teclas seguem com o macOS.
+> **Feito para o Dell S3225QC** (Dell 32 Plus 4K QD-OLED), o único modelo testado. Outro Dell também funciona se informar os mesmos códigos de controle, e só os ajustes iguais aparecem. Com qualquer outro monitor, os controles de monitor ficam inativos e as teclas seguem com o macOS.
 
 ![Painel nos modos claro e escuro](docs/panel.pt.png)
 
@@ -15,7 +15,10 @@ Um app pequeno para a barra de menus do macOS que faz as teclas normais de volum
 - **Option+Shift** com volume ou brilho anda um quarto de passo, como no macOS.
 - **O volume acompanha você:** ao trocar para o Dell, ele assume o volume da saída anterior.
 - **Painel** na barra de menus: volume, brilho, Audio Profile, Spatial Audio, Smart HDR e Sharpness, além da resolução, da taxa e do HDR em uso.
+- **Mudo do microfone:** corta todos os microfones físicos no nível do sistema. Os apps continuam com o microfone aberto e recebem silêncio. Se outro app religar, ele muta de novo. Um ícone vermelho na barra avisa que está mudo. Funciona com qualquer monitor.
 - **Indicador na tela** em Liquid Glass.
+
+O microfone pode ser mutado pelo painel ou com **Fn (Globo) + Espaço**, depois de ligar esse atalho no painel. No NuPhy Air75 original, a tecla do gatinho envia exatamente isso.
 
 A interface segue o idioma do macOS, em português ou inglês. Para escolher o idioma só deste app, use Ajustes do Sistema → Geral → Idioma e Região → Aplicativos.
 
@@ -26,7 +29,7 @@ Requer Mac com Apple Silicon, macOS 26 ou mais novo e um Dell compatível com o 
 1. Baixe o `.pkg` em [Releases](https://github.com/amoralinda/dellvolume/releases/latest) e abra.
 2. O instalador não é notarizado pela Apple. Se o macOS bloquear, vá em Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim.
 
-O app abre ao iniciar a sessão; dá para desligar no painel. Ele não pede Acessibilidade nem Monitoramento de Entrada e não acessa a rede. O botão de info abre a página da Dell no navegador.
+O app abre ao iniciar a sessão; dá para desligar no painel. Ele não pede Acessibilidade, Monitoramento de Entrada nem acesso ao microfone (só muda o ajuste de mudo, nunca ouve) e não acessa a rede. O botão de info abre a página da Dell no navegador.
 
 Para remover, encerre pelo painel (isso devolve as teclas ao macOS) e jogue o app no Lixo.
 

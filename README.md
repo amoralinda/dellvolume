@@ -4,7 +4,7 @@
 
 A small macOS menu bar app that makes the normal volume, mute and brightness keys control a **Dell S3225QC** monitor, and adds a control panel for the monitor's own settings.
 
-> **Made for the Dell S3225QC** (Dell 32 Plus 4K QD-OLED), the only model it has been tested on. Another Dell also works if it reports the same control codes, and only the matching controls appear. With any other monitor the app stays inactive and the keys keep working with macOS.
+> **Made for the Dell S3225QC** (Dell 32 Plus 4K QD-OLED), the only model it has been tested on. Another Dell also works if it reports the same control codes, and only the matching controls appear. With any other monitor the monitor controls stay inactive and the keys keep working with macOS.
 
 ![Control panel in light and dark mode](docs/panel.png)
 
@@ -15,7 +15,10 @@ A small macOS menu bar app that makes the normal volume, mute and brightness key
 - **Option+Shift** with volume or brightness moves a quarter step, as in macOS.
 - **Volume follows you:** switching to the Dell keeps the volume of the previous output.
 - **Control panel** in the menu bar: volume, brightness, Audio Profile, Spatial Audio, Smart HDR and Sharpness, plus the resolution, refresh rate and HDR state in use.
+- **Microphone mute:** silences every physical microphone at the system level, so apps keep the microphone open but receive silence. If another app turns it back on, it is muted again. A red icon in the menu bar shows that it is muted. This works with any monitor.
 - **On-screen indicator** in Liquid Glass.
+
+The microphone can be muted from the panel or with **Fn (Globe) + Space**, once you turn that shortcut on in the panel. On the original NuPhy Air75, the cat key sends exactly that.
 
 The interface follows the macOS language, in English or Portuguese. Monitor settings keep Dell's English names. To choose a language for this app only, use System Settings → General → Language & Region → Applications.
 
@@ -26,7 +29,7 @@ Requires an Apple Silicon Mac, macOS 26 or later and a compatible Dell with **DD
 1. Download the `.pkg` from [Releases](https://github.com/amoralinda/dellvolume/releases/latest) and open it.
 2. The installer is not notarized by Apple. If macOS blocks it, go to System Settings → Privacy & Security → Open Anyway.
 
-The app opens at login by default; you can turn that off in the panel. It does not ask for Accessibility or Input Monitoring and makes no network requests. The info button opens Dell's product page in your browser.
+The app opens at login by default; you can turn that off in the panel. It does not ask for Accessibility, Input Monitoring or microphone access (it only changes the mute setting and never listens) and makes no network requests. The info button opens Dell's product page in your browser.
 
 To uninstall, quit it from the panel (which gives the keys back to macOS) and move it to the Trash.
 
@@ -52,8 +55,9 @@ This creates `build/DellVolume.app`. It signs with your first code signing certi
 |---|---|---|
 | Finding the monitor | macOS gives the model name and Dell's vendor ID. Models other than the S3225QC are asked for their DDC capabilities (read-only) and get only the controls whose codes match | `Monitor.swift` |
 | Talking to the monitor | DDC/CI over I2C, using the private `IOAVService` API | `DDC.swift`, `DellControls.swift` |
-| Keys | While active, a temporary HID remap turns the media keys into F16–F20, received as global hotkeys. A helper process gives the keys back to macOS if the app crashes or is force-quit | `MediaKeys.swift`, `KeyGuard.swift` |
+| Keys | While active, a temporary HID remap turns the media keys into F16–F20, received as global hotkeys. A helper process gives the keys back to macOS and turns the microphone back on if the app crashes or is force-quit | `MediaKeys.swift`, `KeyGuard.swift` |
 | Sound output | CoreAudio reports the default output and its volume | `AudioOutput.swift`, `DellVolume.swift` |
+| Microphone | CoreAudio mute on each physical input, or volume 0 if the device has no mute. Virtual devices are left alone | `Microphone.swift` |
 | Brightness | With HDR on, the monitor ignores DDC brightness, so the app uses macOS's private `DisplayServices`; otherwise DDC | `DellBrightness.swift` |
 | Panel | SwiftUI inside an `NSGlassEffectView` | `ControlPanel.swift`, `PanelWindow.swift` |
 | Indicator | `NSGlassEffectView` with a private variant and a frosted center | `HUD.swift` |
@@ -77,6 +81,7 @@ The monitor accepted and reported back the values listed for the last four rows 
 - The monitor ignores the DDC mute command (`0x8D`), so mute sets the volume to 0 and restores it later.
 - Switching to or from HDR Peak 1000 disconnects the display for about 5 seconds.
 - Tested on one Mac with one S3225QC, over USB-C with HDR on. HDMI, HDR off and other Dell models are untested.
+- Microphone mute was tested on one USB microphone (Logitech StreamCam). Devices that accept neither mute nor volume cannot be silenced, and the app says so.
 - With more than one compatible Dell connected, it controls only one, preferring the S3225QC.
 
 ## License and trademarks

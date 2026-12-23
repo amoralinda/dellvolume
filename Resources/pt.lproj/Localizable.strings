@@ -17,3 +17,9 @@
 "This monitor does not use the same codes as the S3225QC, or DDC/CI is off in its menu." = "Este monitor não usa os mesmos códigos do S3225QC, ou o DDC/CI está desligado no menu dele.";
 "The keys are working normally with macOS." = "As teclas estão funcionando normalmente com o macOS.";
 "The monitor did not respond" = "O monitor não respondeu";
+"Microphone on" = "Microfone aberto";
+"Microphone muted" = "Microfone mudo";
+"This microphone cannot be muted" = "Este microfone não aceita mudo";
+"No microphone" = "Nenhum microfone";
+"Mute with Fn + Space" = "Mutar com Fn + Espaço";
+"Microphone" = "Microfone";

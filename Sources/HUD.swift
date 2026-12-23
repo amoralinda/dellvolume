@@ -4,6 +4,8 @@ import SwiftUI
 /// O que o indicador mostra. `level` vai de 0 a 64; `nil` = o monitor não respondeu.
 struct HUDContent {
     let symbol: String, level: Int?
+    /// Texto no lugar das barrinhas.
+    var text: LocalizedStringKey = "The monitor did not respond"
     private static let error = "exclamationmark.triangle.fill"
 
     static func volume(_ s: DellState?) -> HUDContent {
@@ -11,6 +13,15 @@ struct HUDContent {
         let silent = s.muted || s.volume == 0
         return .init(symbol: silent ? "speaker.slash.fill" : "speaker.wave.3.fill",
                      level: s.muted ? 0 : DellVolume.level(s.volume))
+    }
+
+    static func microphone(_ s: Microphone.Status) -> HUDContent {
+        switch s {
+        case .open: .init(symbol: "mic.fill", level: nil, text: "Microphone on")
+        case .muted: .init(symbol: "mic.slash.fill", level: nil, text: "Microphone muted")
+        case .failed: .init(symbol: error, level: nil, text: "This microphone cannot be muted")
+        case .none: .init(symbol: error, level: nil, text: "No microphone")
+        }
     }
 
     static func brightness(_ v: Double?) -> HUDContent {
@@ -32,7 +43,7 @@ private struct HUDView: View {
                 .font(.system(size: 68, weight: .regular))
                 .frame(maxHeight: .infinity)
             if model.content.level == nil {
-                Text("The monitor did not respond").font(.callout).multilineTextAlignment(.center)
+                Text(model.content.text).font(.callout.weight(.medium)).multilineTextAlignment(.center)
             } else {
                 HStack(spacing: 2) {
                     ForEach(0..<16, id: \.self) { i in

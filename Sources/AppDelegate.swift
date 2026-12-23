@@ -2,9 +2,11 @@ import AppKit
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel(), finder = MonitorFinder()
+    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel(), finder = MonitorFinder(), microphone = Microphone()
     private lazy var panel = PanelWindow(model: model)
     private var item: NSStatusItem!
+    /// Só aparece com o microfone mudo; clicar libera.
+    private var microphoneItem: NSStatusItem?
     private var state: DellState?
     private var signals: [DispatchSourceSignal] = []
 
@@ -36,6 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.finder.refresh(); self?.outputChanged() }
         }
+        microphone.onChange = { [weak self] s, showHUD in
+            self?.syncMicrophone()
+            if showHUD { self?.show(.microphone(s)) }
+        }
+        keys.microphoneHandler = { [weak self] in self?.toggleMicrophone() }
+        setMicrophoneShortcut(UserDefaults.standard.bool(forKey: Self.shortcutKey))
+        syncMicrophone()
         finder.refresh()
         outputChanged()
         // Devolve as teclas ao macOS também quando o app é encerrado por sinal.
@@ -60,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch { NSLog("DellVolume: início automático falhou: %@", error.localizedDescription) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { keys.setActive([]); KeyGuard.stop() }
+    func applicationWillTerminate(_ n: Notification) { keys.setActive([]); microphone.release(); KeyGuard.stop() }
 
     private func show(_ c: HUDContent) {
         hud.show(c)
@@ -115,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.setBrightness = { [weak self] in self?.light.set(to: $0) }
         model.setValue = { [weak self] in self?.controls.set($0, $1) }
         model.toggleLogin = { [weak self] in self?.toggleLogin() }
+        model.toggleMicrophone = { [weak self] in self?.toggleMicrophone() }
+        model.toggleMicrophoneShortcut = { [weak self] in
+            guard let self else { return }
+            self.setMicrophoneShortcut(!self.model.microphoneShortcut)
+        }
         model.openPage = { [weak self] in
             if let url = self?.finder.monitor.flatMap(DisplayInfo.page) { NSWorkspace.shared.open(url) }
             self?.panel.dismiss()
@@ -124,6 +138,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.model.values[code] = value
             self?.model.pending.remove(code)
         }
+    }
+
+    @objc private func toggleMicrophone() {
+        KeyGuard.start()
+        microphone.toggle()
+        syncMicrophone()
+    }
+
+    /// Desligado por padrão: numa instalação nova, ninguém deve ficar mudo por um atalho que não conhece.
+    private static let shortcutKey = "microphoneShortcut"
+    private func setMicrophoneShortcut(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.shortcutKey)
+        model.microphoneShortcut = on
+        keys.setMicrophoneShortcut(on)
+    }
+
+    private func syncMicrophone() {
+        let s = microphone.status
+        model.microphone = s
+        guard s == .muted else {
+            microphoneItem.map(NSStatusBar.system.removeStatusItem)
+            microphoneItem = nil
+            return
+        }
+        guard microphoneItem == nil else { return }
+        let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let red = NSImage.SymbolConfiguration(paletteColors: [.systemRed]).applying(.init(pointSize: 15, weight: .semibold))
+        let label = NSLocalizedString("Microphone muted", comment: "")
+        i.button?.image = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: label)?.withSymbolConfiguration(red)
+        i.button?.toolTip = label
+        i.button?.target = self
+        i.button?.action = #selector(toggleMicrophone)
+        microphoneItem = i
     }
 
     private func syncVolume() {
