@@ -18,7 +18,7 @@ A small macOS menu bar app that makes the normal volume, mute and brightness key
 - **Microphone mute:** silences every physical microphone at the system level, so apps keep the microphone open but receive silence. If another app turns it back on, it is muted again. A red icon in the menu bar shows that it is muted. This works with any monitor.
 - **On-screen indicator** in Liquid Glass.
 
-The microphone can be muted from the panel or with **Fn (Globe) + Space**, once you turn that shortcut on in the panel. On the original NuPhy Air75, the cat key sends exactly that.
+The microphone can be muted from the panel or with **Fn (Globe) + Space**, once you turn that shortcut on in the panel. On the original NuPhy Air75, the cat key sends exactly that. With that keyboard connected, the panel also offers **Blink keyboard while muted**: the left side light blinks until the microphone is back on.
 
 The interface follows the macOS language, in English or Portuguese. Monitor settings keep Dell's English names. To choose a language for this app only, use System Settings → General → Language & Region → Applications.
 
@@ -58,6 +58,7 @@ This creates `build/DellVolume.app`. It signs with your first code signing certi
 | Keys | While active, a temporary HID remap turns the media keys into F16–F20, received as global hotkeys. A helper process gives the keys back to macOS and turns the microphone back on if the app crashes or is force-quit | `MediaKeys.swift`, `KeyGuard.swift` |
 | Sound output | CoreAudio reports the default output and its volume | `AudioOutput.swift`, `DellVolume.swift` |
 | Microphone | CoreAudio mute on each physical input, or volume 0 if the device has no mute. Virtual devices are left alone | `Microphone.swift` |
+| Keyboard light | The Caps Lock light of the NuPhy Air75, the same one macOS turns on. Key colors are not used because the keyboard saves every change to permanent memory, which wears out | `KeyboardLight.swift` |
 | Brightness | With HDR on, the monitor ignores DDC brightness, so the app uses macOS's private `DisplayServices`; otherwise DDC | `DellBrightness.swift` |
 | Panel | SwiftUI inside an `NSGlassEffectView` | `ControlPanel.swift`, `PanelWindow.swift` |
 | Indicator | `NSGlassEffectView` with a private variant and a frosted center | `HUD.swift` |
@@ -82,6 +83,7 @@ The monitor accepted and reported back the values listed for the last four rows 
 - Switching to or from HDR Peak 1000 disconnects the display for about 5 seconds.
 - Tested on one Mac with one S3225QC, over USB-C with HDR on. HDMI, HDR off and other Dell models are untested.
 - Microphone mute was tested on one USB microphone (Logitech StreamCam). Devices that accept neither mute nor volume cannot be silenced, and the app says so.
+- The keyboard light was tested on one NuPhy Air75 (first version) over USB. Bluetooth and the 2.4 GHz receiver were not tested.
 - With more than one compatible Dell connected, it controls only one, preferring the S3225QC.
 
 ## License and trademarks

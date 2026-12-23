@@ -1,6 +1,6 @@
 import AppKit
 
-/// Processo auxiliar que devolve as teclas ao macOS e libera o microfone se o app travar ou for encerrado à força.
+/// Processo auxiliar que devolve as teclas ao macOS, libera o microfone e acerta a luz do teclado se o app travar ou for encerrado à força.
 enum KeyGuard {
     private static var pid: pid_t = 0
 
@@ -30,7 +30,7 @@ enum KeyGuard {
             let reopened = Bundle.main.bundleIdentifier.map { id in
                 NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { ![parent, getpid()].contains($0.processIdentifier) }
             } ?? false
-            if !reopened { MediaKeys().setActive([]); Microphone.restore() }
+            if !reopened { MediaKeys().setActive([]); Microphone.restore(); KeyboardLight.reset() }
             exit(0)
         }
         let src = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .main)

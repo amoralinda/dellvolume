@@ -18,7 +18,7 @@ Um app pequeno para a barra de menus do macOS que faz as teclas normais de volum
 - **Mudo do microfone:** corta todos os microfones físicos no nível do sistema. Os apps continuam com o microfone aberto e recebem silêncio. Se outro app religar, ele muta de novo. Um ícone vermelho na barra avisa que está mudo. Funciona com qualquer monitor.
 - **Indicador na tela** em Liquid Glass.
 
-O microfone pode ser mutado pelo painel ou com **Fn (Globo) + Espaço**, depois de ligar esse atalho no painel. No NuPhy Air75 original, a tecla do gatinho envia exatamente isso.
+O microfone pode ser mutado pelo painel ou com **Fn (Globo) + Espaço**, depois de ligar esse atalho no painel. No NuPhy Air75 original, a tecla do gatinho envia exatamente isso. Com esse teclado conectado, o painel também oferece **Piscar teclado no mudo**: a luz lateral esquerda pisca até o microfone voltar.
 
 A interface segue o idioma do macOS, em português ou inglês. Para escolher o idioma só deste app, use Ajustes do Sistema → Geral → Idioma e Região → Aplicativos.
 

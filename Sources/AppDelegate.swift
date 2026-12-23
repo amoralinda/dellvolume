@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel(), finder = MonitorFinder(), microphone = Microphone()
+    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel(), finder = MonitorFinder(), microphone = Microphone(), keyboard = KeyboardLight()
     private lazy var panel = PanelWindow(model: model)
     private var item: NSStatusItem!
     /// Só aparece com o microfone mudo; clicar libera.
@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         keys.microphoneHandler = { [weak self] in self?.toggleMicrophone() }
         setMicrophoneShortcut(UserDefaults.standard.bool(forKey: Self.shortcutKey))
+        model.keyboardLight = UserDefaults.standard.bool(forKey: Self.keyboardLightKey)
         syncMicrophone()
         finder.refresh()
         outputChanged()
@@ -69,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch { NSLog("DellVolume: início automático falhou: %@", error.localizedDescription) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { keys.setActive([]); microphone.release(); KeyGuard.stop() }
+    func applicationWillTerminate(_ n: Notification) { keys.setActive([]); microphone.release(); keyboard.set(blinking: false); KeyGuard.stop() }
 
     private func show(_ c: HUDContent) {
         hud.show(c)
@@ -129,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.setMicrophoneShortcut(!self.model.microphoneShortcut)
         }
+        model.toggleKeyboardLight = { [weak self] in self?.toggleKeyboardLight() }
         model.openPage = { [weak self] in
             if let url = self?.finder.monitor.flatMap(DisplayInfo.page) { NSWorkspace.shared.open(url) }
             self?.panel.dismiss()
@@ -154,9 +156,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keys.setMicrophoneShortcut(on)
     }
 
+    private static let keyboardLightKey = "keyboardLightWhileMuted"
+    private func toggleKeyboardLight() {
+        model.keyboardLight.toggle()
+        UserDefaults.standard.set(model.keyboardLight, forKey: Self.keyboardLightKey)
+        syncLight()
+    }
+
+    private func syncLight() {
+        let on = model.keyboardLight && microphone.status == .muted
+        if on { KeyGuard.start() }
+        keyboard.set(blinking: on)
+    }
+
     private func syncMicrophone() {
         let s = microphone.status
         model.microphone = s
+        syncLight()
         guard s == .muted else {
             microphoneItem.map(NSStatusBar.system.removeStatusItem)
             microphoneItem = nil
@@ -196,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func togglePanel() {
         syncDisplay()
         model.login = SMAppService.mainApp.status == .enabled
+        model.keyboard = KeyboardLight.connected
         if !panel.isVisible { refreshPanel() }
         let icon = item.button.flatMap { b in b.window?.convertToScreen(b.convert(b.bounds, to: nil)) }
         panel.toggle(icon: icon)

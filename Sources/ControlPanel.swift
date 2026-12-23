@@ -18,6 +18,9 @@ final class PanelModel: ObservableObject {
     @Published var login = false
     @Published var microphone = Microphone.Status.none
     @Published var microphoneShortcut = false
+    /// Há um NuPhy Air75 ligado.
+    @Published var keyboard = false
+    @Published var keyboardLight = false
     /// Enquanto o usuário arrasta, a resposta atrasada do monitor não deve puxar o controle de volta.
     var dragging = false
 
@@ -28,6 +31,7 @@ final class PanelModel: ObservableObject {
     var toggleLogin: () -> Void = {}
     var toggleMicrophone: () -> Void = {}
     var toggleMicrophoneShortcut: () -> Void = {}
+    var toggleKeyboardLight: () -> Void = {}
     var openPage: () -> Void = {}
     var quit: () -> Void = {}
 
@@ -52,6 +56,7 @@ struct ControlPanel: View {
                 row("Microphone", muted ? "mic.slash.fill" : "mic.fill") { toggle(!muted, model.toggleMicrophone) }
                 if model.microphone == .failed { Text("This microphone cannot be muted").font(.caption).foregroundStyle(.red) }
                 row("Mute with Fn + Space", "keyboard") { toggle(model.microphoneShortcut, model.toggleMicrophoneShortcut) }
+                if model.keyboard { row("Blink keyboard while muted", "light.beacon.max") { toggle(model.keyboardLight, model.toggleKeyboardLight) } }
                 Divider()
             }
             row("Open at login", "power") { toggle(model.login, model.toggleLogin) }
