@@ -14,6 +14,7 @@ if [ -f AppIcon.png ]; then
   iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 cp Info.plist "$APP/Contents/"
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 Sources/*.swift -o "$APP/Contents/MacOS/DellVolume"
 # Assina com o primeiro certificado encontrado; "-" é assinatura local, sem identidade.
 # Para distribuir, use SIGN_ID=-: o certificado leva o nome do titular e da empresa dentro do app.

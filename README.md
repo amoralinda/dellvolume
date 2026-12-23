@@ -2,9 +2,9 @@
 
 [Português](README.pt-BR.md)
 
-A small macOS menu bar app that makes the normal volume, mute and brightness keys control a **Dell S3225QC**, and adds a control panel for the monitor's own settings.
+A small macOS menu bar app that makes the normal volume, mute and brightness keys control a **Dell S3225QC** monitor, and adds a control panel for the monitor's own settings.
 
-> **It only works with the Dell S3225QC** (Dell 32 Plus 4K QD-OLED). The app identifies the monitor by its EDID and ignores every other display. To support another model, see [CONTRIBUTING.md](CONTRIBUTING.md).
+> **Made for the Dell S3225QC** (Dell 32 Plus 4K QD-OLED), the only model it has been tested on. Another Dell also works if it reports the same control codes, and only the matching controls appear. With any other monitor the app stays inactive and the keys keep working with macOS.
 
 ![Control panel in light and dark mode](docs/panel.png)
 
@@ -17,11 +17,11 @@ A small macOS menu bar app that makes the normal volume, mute and brightness key
 - **Control panel** in the menu bar: volume, brightness, Audio Profile, Spatial Audio, Smart HDR and Sharpness, plus the resolution, refresh rate and HDR state in use.
 - **On-screen indicator** in Liquid Glass.
 
-The interface is in Brazilian Portuguese; monitor settings keep Dell's English names.
+The interface follows the macOS language, in English or Portuguese. Monitor settings keep Dell's English names. To choose a language for this app only, use System Settings → General → Language & Region → Applications.
 
 ## Install
 
-Requires an Apple Silicon Mac, macOS 26 or later and a Dell S3225QC with **DDC/CI turned on** (monitor menu: Others → DDC/CI).
+Requires an Apple Silicon Mac, macOS 26 or later and a compatible Dell with **DDC/CI turned on** (monitor menu: Others → DDC/CI).
 
 1. Download the `.pkg` from [Releases](https://github.com/amoralinda/dellvolume/releases/latest) and open it.
 2. The installer is not notarized by Apple. If macOS blocks it, go to System Settings → Privacy & Security → Open Anyway.
@@ -50,8 +50,9 @@ This creates `build/DellVolume.app`. It signs with your first code signing certi
 
 | Part | How | Files |
 |---|---|---|
+| Finding the monitor | macOS gives the model name and Dell's vendor ID. Models other than the S3225QC are asked for their DDC capabilities (read-only) and get only the controls whose codes match | `Monitor.swift` |
 | Talking to the monitor | DDC/CI over I2C, using the private `IOAVService` API | `DDC.swift`, `DellControls.swift` |
-| Keys | While active, a temporary HID remap turns the media keys into F16–F20, received as global hotkeys | `MediaKeys.swift` |
+| Keys | While active, a temporary HID remap turns the media keys into F16–F20, received as global hotkeys. A helper process gives the keys back to macOS if the app crashes or is force-quit | `MediaKeys.swift`, `KeyGuard.swift` |
 | Sound output | CoreAudio reports the default output and its volume | `AudioOutput.swift`, `DellVolume.swift` |
 | Brightness | With HDR on, the monitor ignores DDC brightness, so the app uses macOS's private `DisplayServices`; otherwise DDC | `DellBrightness.swift` |
 | Panel | SwiftUI inside an `NSGlassEffectView` | `ControlPanel.swift`, `PanelWindow.swift` |
@@ -75,8 +76,8 @@ The monitor accepted and reported back the values listed for the last four rows 
 - The private Apple APIs can change in any macOS update.
 - The monitor ignores the DDC mute command (`0x8D`), so mute sets the volume to 0 and restores it later.
 - Switching to or from HDR Peak 1000 disconnects the display for about 5 seconds.
-- If the app is force-quit, the keys stay remapped. Open and quit it again, or restart the Mac.
-- Tested on one Mac, over USB-C with HDR on. HDMI and HDR off are untested.
+- Tested on one Mac with one S3225QC, over USB-C with HDR on. HDMI, HDR off and other Dell models are untested.
+- With more than one compatible Dell connected, it controls only one, preferring the S3225QC.
 
 ## License and trademarks
 

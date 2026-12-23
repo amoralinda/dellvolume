@@ -20,12 +20,7 @@ final class DellBrightness {
         set = load("DisplayServicesSetBrightness", Set.self)
     }
 
-    /// O S3225QC, se estiver conectado e ativo.
-    static var display: CGDirectDisplayID? {
-        var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
-        guard CGGetActiveDisplayList(16, &ids, &n) == .success else { return nil }
-        return ids.prefix(Int(n)).first { CGDisplayVendorNumber($0) == 0x10AC && CGDisplayModelNumber($0) == 0xD1B5 }
-    }
+    private static var display: CGDirectDisplayID? { MonitorFinder.current?.id }
 
     /// Chamar na fila do DDC.
     func read() -> Double? {

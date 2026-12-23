@@ -28,6 +28,6 @@ struct HDRBadge: View {
             .padding(.horizontal, size * 0.35).padding(.vertical, size * 0.15)
             .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .background { if on { shape.fill(Color(nsColor: .controlAccentColor)) } else { shape.strokeBorder(.primary, lineWidth: 1) } }
-            .accessibilityLabel(on ? "HDR ligado" : "HDR desligado")
+            .accessibilityLabel(on ? Text("HDR on") : Text("HDR off"))
     }
 }

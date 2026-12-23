@@ -1,4 +1,4 @@
-// DellVolume: teclas de volume, mudo e brilho para o Dell S3225QC.
+// DellVolume: teclas de volume, mudo e brilho para o Dell S3225QC e outros Dell com os mesmos códigos.
 // Solicitante: Paulo | Data: 2026-12-23
 // Referência: ISO/IEC 27001 A.9 (privilégio mínimo: só teclas de mídia, sem rede)
 import AppKit
@@ -6,10 +6,17 @@ import ServiceManagement
 
 /// Exercita a mesma lógica das teclas no monitor real e devolve o volume inicial.
 func selfTest() -> Bool {
+    let finder = MonitorFinder()
+    finder.refresh()
+    while case .checking = finder.state { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    guard let m = finder.monitor else { print("FAIL: no compatible monitor (\(finder.state))"); return false }
+    print("monitor: \(m.model), codes \(m.features.map { String($0.rawValue, radix: 16, uppercase: true) }.sorted())")
+    guard m.features.isSuperset(of: [.volume, .brightness]) else { print("FAIL: volume or brightness not supported"); return false }
     let raw = DellDDC(), dell = DellVolume()
-    guard let v = raw.read(.volume)?.current else { print("FALHA: o Dell não respondeu"); return false }
-    guard v >= 2 else { print("Volume em 0 ou no mudo: aumente o volume e repita"); return false }
-    print("inicial: volume=\(v)")
+    raw.target = m.edid
+    guard let v = raw.read(.volume)?.current else { print("FAIL: the monitor did not respond"); return false }
+    guard v >= 2 else { print("Volume is 0 or muted: turn it up and try again"); return false }
+    print("start: volume=\(v)")
     var last: DellState?, got = false, ok = true
     dell.onChange = { s, _ in last = s; got = true }
     func step(_ name: String, _ expected: DellState, raw expectedRaw: Int, _ action: () -> Void) {
@@ -20,16 +27,16 @@ func selfTest() -> Bool {
         let r = raw.read(.volume)?.current
         let pass = got && last == expected && r == expectedRaw
         ok = ok && pass
-        print("\(name): monitor=\(r.map(String.init) ?? "nada") \(pass ? "OK" : "FALHA")")
+        print("\(name): monitor=\(r.map(String.init) ?? "nothing") \(pass ? "OK" : "FAIL")")
     }
     let l = DellVolume.volume(DellVolume.level(v) - 1), up = DellVolume.volume(DellVolume.level(v))
     let low = DellState(volume: l, muted: false), start = DellState(volume: up, muted: false)
-    step("diminuir", low, raw: l) { dell.change(by: -1) }
-    step("mudo", DellState(volume: l, muted: true), raw: 0) { dell.toggleMute() }
-    step("diminuir no mudo", DellState(volume: l, muted: true), raw: 0) { dell.change(by: -1) }
-    step("sair do mudo", low, raw: l) { dell.toggleMute() }
-    step("mudo de novo", DellState(volume: l, muted: true), raw: 0) { dell.toggleMute() }
-    step("aumentar no mudo", start, raw: up) { dell.change(by: 1) }
+    step("down", low, raw: l) { dell.change(by: -1) }
+    step("mute", DellState(volume: l, muted: true), raw: 0) { dell.toggleMute() }
+    step("down while muted", DellState(volume: l, muted: true), raw: 0) { dell.change(by: -1) }
+    step("unmute", low, raw: l) { dell.toggleMute() }
+    step("mute again", DellState(volume: l, muted: true), raw: 0) { dell.toggleMute() }
+    step("up while muted", start, raw: up) { dell.change(by: 1) }
     if raw.read(.volume)?.current != v { _ = raw.write(.volume, v) }
     // Brilho: um passo para baixo e de volta ao valor exato.
     let light = DellBrightness()
@@ -39,14 +46,17 @@ func selfTest() -> Bool {
         let back = light.write(b), r2 = light.read() ?? -1
         let pass = wrote && back && abs(r - target) < 0.011 && abs(r2 - b) < 0.011
         ok = ok && pass
-        print(String(format: "brilho: %.2f -> %.2f -> %.2f %@", b, r, r2, pass ? "OK" : "FALHA"))
-    } else { ok = false; print("brilho: FALHA na leitura") }
-    print("final: volume=\(raw.read(.volume)?.current ?? -1)")
+        print(String(format: "brightness: %.2f -> %.2f -> %.2f %@", b, r, r2, pass ? "OK" : "FAIL"))
+    } else { ok = false; print("brightness: FAIL to read") }
+    print("end: volume=\(raw.read(.volume)?.current ?? -1)")
     return ok
 }
 
+if let i = CommandLine.arguments.firstIndex(of: "--guard"), let pid = CommandLine.arguments.dropFirst(i + 1).first.flatMap(pid_t.init) {
+    KeyGuard.run(watching: pid)
+}
 if CommandLine.arguments.contains("--login-status") {
-    print(SMAppService.mainApp.status == .enabled ? "ligado" : "desligado"); exit(0)
+    print(SMAppService.mainApp.status == .enabled ? "on" : "off"); exit(0)
 }
 if CommandLine.arguments.contains("--selftest") { exit(selfTest() ? 0 : 1) }
 

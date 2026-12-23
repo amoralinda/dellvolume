@@ -4,9 +4,9 @@
 
 Um app pequeno para a barra de menus do macOS que faz as teclas normais de volume, mudo e brilho controlarem um **Dell S3225QC**, com um painel para os ajustes do próprio monitor.
 
-> **Só funciona com o Dell S3225QC** (Dell 32 Plus 4K QD-OLED). O app identifica o monitor pelo EDID e ignora qualquer outra tela. Para adaptar a outro modelo, veja [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês).
+> **Feito para o Dell S3225QC** (Dell 32 Plus 4K QD-OLED), o único modelo testado. Outro Dell também funciona se informar os mesmos códigos de controle, e só os ajustes iguais aparecem. Com qualquer outro monitor, o app fica inativo e as teclas seguem com o macOS.
 
-![Painel nos modos claro e escuro](docs/panel.png)
+![Painel nos modos claro e escuro](docs/panel.pt.png)
 
 ## O que faz
 
@@ -17,9 +17,11 @@ Um app pequeno para a barra de menus do macOS que faz as teclas normais de volum
 - **Painel** na barra de menus: volume, brilho, Audio Profile, Spatial Audio, Smart HDR e Sharpness, além da resolução, da taxa e do HDR em uso.
 - **Indicador na tela** em Liquid Glass.
 
+A interface segue o idioma do macOS, em português ou inglês. Para escolher o idioma só deste app, use Ajustes do Sistema → Geral → Idioma e Região → Aplicativos.
+
 ## Instalar
 
-Requer Mac com Apple Silicon, macOS 26 ou mais novo e um Dell S3225QC com o **DDC/CI ligado** (menu do monitor: Others → DDC/CI).
+Requer Mac com Apple Silicon, macOS 26 ou mais novo e um Dell compatível com o **DDC/CI ligado** (menu do monitor: Others → DDC/CI).
 
 1. Baixe o `.pkg` em [Releases](https://github.com/amoralinda/dellvolume/releases/latest) e abra.
 2. O instalador não é notarizado pela Apple. Se o macOS bloquear, vá em Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim.

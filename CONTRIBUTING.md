@@ -5,24 +5,21 @@ Fork the repository, make your change and open a pull request. Issues and pull r
 ## Before opening a pull request
 
 1. Build with `./build.sh`.
-2. With an S3225QC connected and its volume above 0, run `build/DellVolume.app/Contents/MacOS/DellVolume --selftest`. It changes volume, mute and brightness for a moment and restores them.
-3. Say which Mac, macOS version, cable (USB-C or HDMI) and HDR state you tested.
+2. With a compatible monitor connected and its volume above 0, run `build/DellVolume.app/Contents/MacOS/DellVolume --selftest`. It changes volume, mute and brightness for a moment and restores them.
+3. Say which monitor, Mac, macOS version, cable (USB-C or HDMI) and HDR state you tested.
 
 All DDC calls must run on `DellDDC.queue`: volume, brightness and the other controls share one channel.
 
 ## Useful things to work on
 
 - Confirm the Audio Profile and Smart HDR names against the monitor's own menu.
-- Test over HDMI and with HDR off.
-- Add an English interface.
-- Support other monitors.
+- Test over HDMI, with HDR off and with other Dell models.
+- Add a language: copy `Resources/en.lproj`, translate it using `Resources/pt.lproj` as the full list of texts, and add the language to `CFBundleLocalizations` in `Info.plist`.
 
-## Adapting to another monitor
+## Other monitors
 
-1. Change the EDID check in `Sources/DDC.swift` (`edidID`, bytes 8–11 of the EDID).
-2. Change the vendor and model numbers in `Sources/DellBrightness.swift` (`display`).
-3. Change the sound output name in `Sources/AudioOutput.swift` (`dellName`).
-4. Review the codes in `VCP` (`Sources/DDC.swift`) and the options in `PanelModel` (`Sources/ControlPanel.swift`). `0x10`, `0x62` and `0x87` are standard; the others are Dell's own and may mean something else on another model.
-5. Change the name and product page in `ControlPanel.swift` and `DisplayInfo.swift`.
+The maintainer only has an S3225QC, so support for other models is not planned here. Anyone who wants to take that on is welcome.
+
+A Dell that reports the same codes already works, with no change. `Monitor.compatible` in `Sources/Monitor.swift` decides this: standard codes (`0x10`, `0x62`, `0x87`) must use a 0-100 scale, and Dell's own codes must list every value the app uses. For different codes, start with `VCP` in `Sources/DDC.swift` and the options in `PanelModel` (`Sources/ControlPanel.swift`).
 
 Be careful when writing unknown DDC codes. Some reset the monitor, switch its input or turn it off. Read the current value first, and write it back after testing.

@@ -6,7 +6,10 @@ struct OutputLevel { var volume: Double; var muted: Bool }
 
 /// Acompanha a saída de som padrão e o último volume ouvido fora do Dell.
 final class AudioOutput {
-    static let dellName = "S3225QC"
+    /// Modelo do monitor em uso. Guardado porque, ao acordar, o som pode voltar antes da imagem.
+    static var dellName = UserDefaults.standard.string(forKey: "model") ?? "S3225QC" {
+        didSet { if dellName != oldValue { UserDefaults.standard.set(dellName, forKey: "model") } }
+    }
     private static let system = AudioObjectID(kAudioObjectSystemObject)
     /// Saídas que duram menos que isso são passagens automáticas do macOS, não escolha do usuário.
     private static let settle: TimeInterval = 1

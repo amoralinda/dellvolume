@@ -32,7 +32,7 @@ private struct HUDView: View {
                 .font(.system(size: 68, weight: .regular))
                 .frame(maxHeight: .infinity)
             if model.content.level == nil {
-                Text("O Dell não respondeu").font(.callout)
+                Text("The monitor did not respond").font(.callout).multilineTextAlignment(.center)
             } else {
                 HStack(spacing: 2) {
                     ForEach(0..<16, id: \.self) { i in

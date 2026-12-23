@@ -2,8 +2,16 @@ import AppKit
 
 /// O que está em uso no monitor neste momento.
 struct DisplayInfo: Equatable {
-    /// Página brasileira do S3225QC, com as especificações técnicas.
-    static let page = URL(string: "https://www.dell.com/pt-br/shop/monitor-dell-32-plus-4k-qd-oled-s3225qc/apd/210-brvv/monitores-e-acess%C3%B3rios")!
+    /// Especificações no site da Dell, no idioma do app. Fora do S3225QC, abre a busca pelo modelo.
+    static func page(for m: Monitor) -> URL? {
+        let pt = Bundle.main.preferredLocalizations.first?.hasPrefix("pt") == true
+        guard m.product == Monitor.referenceProduct else {
+            let model = m.model.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+            return URL(string: "https://www.dell.com/\(pt ? "pt-br" : "en-us")/search/\(model)")
+        }
+        return URL(string: pt ? "https://www.dell.com/pt-br/shop/monitor-dell-32-plus-4k-qd-oled-s3225qc/apd/210-brvv/monitores-e-acess%C3%B3rios"
+                              : "https://www.dell.com/en-us/shop/dell-32-plus-4k-qd-oled-monitor-s3225qc/apd/210-brvv/monitors-monitor-accessories")
+    }
 
     /// Pixels no painel, tamanho aparente da interface, taxa e HDR (`nil` = o macOS não informou).
     var width: Int, height: Int, uiWidth: Int, uiHeight: Int, hertz: Double, hdr: Bool?

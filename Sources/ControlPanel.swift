@@ -6,7 +6,7 @@ final class PanelModel: ObservableObject {
     static let hdrModes = [(0x34, "Desktop"), (0x31, "Movie HDR"), (0x32, "Game HDR"), (0x39, "Custom Color HDR"), (0x36, "DisplayHDR True Black"), (0x3A, "HDR Peak 1000")]
     static let codes: [VCP] = [.audioProfile, .spatialAudio, .hdrMode, .sharpness]
 
-    @Published var connected = true
+    @Published var monitor = MonitorFinder.State.none(other: nil)
     @Published var info: DisplayInfo?
     @Published var output = ""
     @Published var isDell = false
@@ -42,11 +42,10 @@ struct ControlPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             Divider()
-            if model.connected { controls } else { Text("Monitor desconectado").foregroundStyle(.secondary) }
-            Divider()
-            row("Abrir ao iniciar sessão", "power") { toggle(model.login, model.toggleLogin) }
+            if let m = ready { controls(m); Divider() }
+            row("Open at login", "power") { toggle(model.login, model.toggleLogin) }
             Button(action: model.quit) {
-                HStack(spacing: 10) { icon("xmark.circle"); Text("Encerrar DellVolume") }.contentShape(Rectangle())
+                HStack(spacing: 10) { icon("xmark.circle"); Text("Quit DellVolume") }.contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(.secondary)
         }
@@ -57,67 +56,93 @@ struct ControlPanel: View {
         .environment(\.controlActiveState, .key)
     }
 
-    private var header: some View {
+    private var ready: Monitor? { if case .ready(let m) = model.monitor { m } else { nil } }
+
+    @ViewBuilder private var header: some View {
+        switch model.monitor {
+        case .ready(let m): header(m)
+        case .checking(let name): notice(name, "Checking the monitor…")
+        case .incompatible(let name): notice(name, "This monitor does not use the same codes as the S3225QC, or DDC/CI is off in its menu.", keys: true)
+        case .none(let other): notice(other, "Connect a Dell S3225QC, or another Dell that uses the same codes.", keys: true)
+        }
+    }
+
+    /// Sem monitor compatível: diz o que foi encontrado e que nada está sendo controlado.
+    private func notice(_ name: String?, _ text: LocalizedStringKey, keys: Bool = false) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "display").font(.system(size: 34)).foregroundStyle(.secondary).frame(width: 52, height: 40)
+            VStack(alignment: .leading, spacing: 6) {
+                if let name, !name.isEmpty { Text(verbatim: name).font(.title3.weight(.semibold)) } else { Text("No compatible monitor").font(.title3.weight(.semibold)) }
+                Text(text)
+                if keys { Text("The keys are working normally with macOS.").foregroundStyle(.secondary) }
+            }
+            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func header(_ m: Monitor) -> some View {
         HStack(alignment: .top, spacing: 14) {
             DellLogo().foregroundStyle(DellLogo.blue).frame(width: 52, height: 52)
             VStack(alignment: .leading, spacing: 4) {
-                Text("S3225QC").font(.title3.weight(.semibold))
-                if model.connected, let i = model.info {
+                Text(verbatim: m.model).font(.title3.weight(.semibold))
+                if let i = model.info {
                     HStack(spacing: 6) {
-                        Text("\(i.resolution)  ·  \(i.rate)").monospacedDigit()
-                        if let hdr = i.hdr { HDRBadge(on: hdr, size: 10); Text(hdr ? "On" : "Off") }
+                        Text(verbatim: "\(i.resolution)  ·  \(i.rate)").monospacedDigit()
+                        if let hdr = i.hdr { HDRBadge(on: hdr, size: 10); Text(verbatim: hdr ? "On" : "Off") }
                     }
                     .font(.system(size: 13)).fixedSize()
-                    if i.uiWidth != i.width { Text("Interface em \(i.ui)").font(.system(size: 12)).fixedSize().foregroundStyle(.secondary) }
+                    if i.uiWidth != i.width { Text("Looks like \(i.ui)").font(.system(size: 12)).fixedSize().foregroundStyle(.secondary) }
                 }
             }
             Spacer(minLength: 0)
             if !model.pending.isEmpty { ProgressView().controlSize(.small) }
             Button(action: model.openPage) { Image(systemName: "info.circle").font(.system(size: 20)) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
-                .help("Especificações no site da Dell").accessibilityLabel("Especificações no site da Dell")
+                .help(Text("Specifications on Dell's website")).accessibilityLabel(Text("Specifications on Dell's website"))
         }
     }
 
-    @ViewBuilder private var controls: some View {
-        VStack(alignment: .leading, spacing: 4) {
+    /// Mostra só o que o monitor aceita.
+    @ViewBuilder private func controls(_ m: Monitor) -> some View {
+        if m.features.contains(.volume) { VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 Button(action: model.toggleMute) {
                     icon(model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 }
-                .buttonStyle(.plain).help(model.muted ? "Tirar do mudo" : "Mudo").accessibilityLabel("Mudo")
-                slider(model.volume, 0...100) { model.volume = $0; model.muted = false; model.setVolume($0) }.accessibilityLabel("Volume")
+                .buttonStyle(.plain).help(model.muted ? Text("Unmute") : Text("Mute")).accessibilityLabel(Text("Mute"))
+                slider(model.volume, 0...100) { model.volume = $0; model.muted = false; model.setVolume($0) }.accessibilityLabel(Text("Volume"))
                 number(model.muted ? nil : model.volume)
             }
             .disabled(!model.isDell)
             .opacity(model.isDell ? 1 : 0.45)
-            if !model.isDell { Text("O som está em \(model.output)").font(.caption).foregroundStyle(.secondary) }
-        }
-        HStack(spacing: 10) {
+            if !model.isDell { Text("Sound is playing on \(model.output)").font(.caption).foregroundStyle(.secondary) }
+        } }
+        if m.features.contains(.brightness) { HStack(spacing: 10) {
             icon("sun.max.fill")
-            slider(model.brightness.map { $0 * 100 }, 2...100) { model.brightness = $0 / 100; model.setBrightness($0 / 100) }.accessibilityLabel("Brilho")
+            slider(model.brightness.map { $0 * 100 }, 2...100) { model.brightness = $0 / 100; model.setBrightness($0 / 100) }.accessibilityLabel(Text("Brightness"))
             number(model.brightness.map { $0 * 100 })
-        }
-        section("Som")
-        row("Audio Profile", "waveform") { picker(.audioProfile, PanelModel.profiles) }
-        row("Spatial Audio", "dot.radiowaves.left.and.right") {
+        } }
+        if !m.features.isDisjoint(with: [.audioProfile, .spatialAudio]) { section("Sound") }
+        if m.features.contains(.audioProfile) { row("Audio Profile", "waveform") { picker(.audioProfile, PanelModel.profiles) } }
+        if m.features.contains(.spatialAudio) { row("Spatial Audio", "dot.radiowaves.left.and.right") {
             toggle(model.values[.spatialAudio] == 4) { model.choose(.spatialAudio, model.values[.spatialAudio] == 4 ? 3 : 4) }
                 .disabled(model.values[.spatialAudio] == nil || model.pending.contains(.spatialAudio))
-        }
-        section("Imagem")
+        } }
+        if !m.features.isDisjoint(with: [.hdrMode, .sharpness]) { section("Picture") }
         // Fora do HDR o mesmo código guarda outros modos, que não foram testados.
-        if let v = model.values[.hdrMode], PanelModel.hdrModes.contains(where: { $0.0 == v }) {
+        if m.features.contains(.hdrMode), let v = model.values[.hdrMode], PanelModel.hdrModes.contains(where: { $0.0 == v }) {
             row("Smart HDR", nil) { picker(.hdrMode, PanelModel.hdrModes) }
         }
-        row("Sharpness", "triangle.lefthalf.filled") {
+        if m.features.contains(.sharpness) { row("Sharpness", "triangle.lefthalf.filled") {
             Stepper(value: Binding(get: { model.values[.sharpness] ?? 50 }, set: { model.choose(.sharpness, $0) }), in: 0...100, step: 10) {
                 Text(model.values[.sharpness].map(String.init) ?? "–").monospacedDigit()
             }
             .disabled(model.values[.sharpness] == nil)
-        }
+        } }
     }
 
-    private func section(_ t: String) -> some View { Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+    private func section(_ t: LocalizedStringKey) -> some View { Text(t).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
 
     /// Ícones 40% maiores que o texto; a altura fixa mantém as linhas alinhadas.
     private static let iconSize = CGSize(width: 32, height: 22)
@@ -126,7 +151,7 @@ struct ControlPanel: View {
     }
 
     /// Sem símbolo do sistema, usa o selo HDR.
-    private func row<C: View>(_ t: String, _ symbol: String?, @ViewBuilder _ c: () -> C) -> some View {
+    private func row<C: View>(_ t: LocalizedStringKey, _ symbol: String?, @ViewBuilder _ c: () -> C) -> some View {
         HStack(spacing: 10) {
             if let symbol { icon(symbol) } else { HDRBadge(on: false, size: 10).frame(width: Self.iconSize.width, height: Self.iconSize.height) }
             Text(t).fixedSize()

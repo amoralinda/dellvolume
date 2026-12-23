@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel()
+    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel(), finder = MonitorFinder()
     private lazy var panel = PanelWindow(model: model)
     private var item: NSStatusItem!
     private var state: DellState?
@@ -25,16 +25,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !self.model.dragging { self.model.brightness = v }
             if showHUD { self.show(.brightness(v)) }
         }
-        // Conectar, desligar ou acordar um monitor muda quem fica com as teclas de brilho.
+        // Conectar, desligar ou acordar um monitor muda quem fica com as teclas.
+        finder.onChange = { [weak self] in self?.monitorChanged() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.updateKeys()
+            self?.finder.refresh()
             self?.syncDisplay()
         }
         audio.onChange = { [weak self] in self?.outputChanged() }
         keys.handler = { [weak self] in self?.handle($0, $1, $2) }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.outputChanged() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self?.finder.refresh(); self?.outputChanged() }
         }
+        finder.refresh()
         outputChanged()
         // Devolve as teclas ao macOS também quando o app é encerrado por sinal.
         for sig in [SIGTERM, SIGINT, SIGHUP] {
@@ -58,22 +60,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch { NSLog("DellVolume: início automático falhou: %@", error.localizedDescription) }
     }
 
-    func applicationWillTerminate(_ n: Notification) { keys.setActive([]) }
+    func applicationWillTerminate(_ n: Notification) { keys.setActive([]); KeyGuard.stop() }
 
     private func show(_ c: HUDContent) {
         hud.show(c)
     }
 
-    /// Volume: só com o som no Dell. Brilho: sempre que o Dell estiver ligado.
+    /// O som está num monitor compatível, que aceita o comando de volume.
+    private var controlsVolume: Bool { audio.isDell && finder.monitor?.features.contains(.volume) == true }
+
+    /// Volume: só com o som no monitor. Brilho: sempre que ele estiver ligado. Sem monitor compatível, nenhuma tecla.
     private func updateKeys() {
-        keys.setActive((audio.isDell ? MediaKey.volume : []).union(DellBrightness.display != nil ? MediaKey.brightness : []))
+        let brightness = finder.monitor?.features.contains(.brightness) == true
+        let active = (controlsVolume ? MediaKey.volume : []).union(brightness ? MediaKey.brightness : [])
+        if !active.isEmpty { KeyGuard.start() }
+        keys.setActive(active)
+    }
+
+    private func monitorChanged() {
+        if let m = finder.monitor, !m.model.isEmpty { AudioOutput.dellName = m.model }
+        model.values = [:]
+        model.pending = []
+        syncDisplay()
+        outputChanged()
+        if panel.isVisible { refreshPanel() }
     }
 
     private func outputChanged() {
         updateKeys()
         updateIcon()
         syncVolume()
-        guard audio.isDell else { return }
+        guard controlsVolume else { return }
         if let l = audio.takeCarry() { dell.adopt(l) } else { dell.refresh() }
     }
 
@@ -88,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateIcon() {
-        let icon: StatusIcon = !audio.isDell ? .other : state?.muted == true ? .muted : .dell
+        let icon: StatusIcon = !controlsVolume ? .other : state?.muted == true ? .muted : .dell
         item.button?.image = icon.image
     }
 
@@ -99,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.setValue = { [weak self] in self?.controls.set($0, $1) }
         model.toggleLogin = { [weak self] in self?.toggleLogin() }
         model.openPage = { [weak self] in
-            NSWorkspace.shared.open(DisplayInfo.page)
+            if let url = self?.finder.monitor.flatMap(DisplayInfo.page) { NSWorkspace.shared.open(url) }
             self?.panel.dismiss()
         }
         model.quit = { NSApp.terminate(nil) }
@@ -111,25 +128,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func syncVolume() {
         model.output = audio.name
-        model.isDell = audio.isDell
+        model.isDell = controlsVolume
         model.muted = state?.muted == true
         if !model.dragging { model.volume = state.map { Double($0.volume) } }
     }
 
     private func syncDisplay() {
-        let id = DellBrightness.display
-        model.connected = id != nil
-        model.info = id.flatMap(DisplayInfo.read)
+        model.monitor = finder.state
+        model.info = finder.monitor.flatMap { DisplayInfo.read($0.id) }
+    }
+
+    /// Relê os ajustes, pois os botões do próprio monitor podem tê-los mudado.
+    private func refreshPanel() {
+        guard let m = finder.monitor else { return }
+        if m.features.contains(.volume) { dell.refresh() }
+        if m.features.contains(.brightness) { light.refresh() }
+        controls.refresh(PanelModel.codes.filter { m.features.contains($0) && !model.pending.contains($0) })
     }
 
     @objc private func togglePanel() {
         syncDisplay()
         model.login = SMAppService.mainApp.status == .enabled
-        if model.connected, !panel.isVisible {
-            dell.refresh()
-            light.refresh()
-            controls.refresh(PanelModel.codes.filter { !model.pending.contains($0) })
-        }
+        if !panel.isVisible { refreshPanel() }
         let icon = item.button.flatMap { b in b.window?.convertToScreen(b.convert(b.bounds, to: nil)) }
         panel.toggle(icon: icon)
     }
