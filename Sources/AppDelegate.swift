@@ -1,31 +1,34 @@
 import AppKit
 import ServiceManagement
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), osd = SystemOSD()
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let dell = DellVolume(), light = DellBrightness(), audio = AudioOutput(), keys = MediaKeys(), hud = HUD(), controls = DellControls(), model = PanelModel()
+    private lazy var panel = PanelWindow(model: model)
     private var item: NSStatusItem!
     private var state: DellState?
-    /// Usa o indicador antigo do macOS em vez do Liquid Glass.
-    private var classic: Bool {
-        get { UserDefaults.standard.bool(forKey: "classicOSD") }
-        set { UserDefaults.standard.set(newValue, forKey: "classicOSD") }
-    }
     private var signals: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.menu = NSMenu()
-        item.menu?.delegate = self
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        setUpPanel()
         dell.onChange = { [weak self] s, showHUD in
             self?.state = s
             self?.updateIcon()
+            self?.syncVolume()
             guard showHUD, let self else { return }
             self.show(.volume(s))
         }
-        light.onChange = { [weak self] in self?.show(.brightness($0)) }
+        light.onChange = { [weak self] v, showHUD in
+            guard let self else { return }
+            if !self.model.dragging { self.model.brightness = v }
+            if showHUD { self.show(.brightness(v)) }
+        }
         // Conectar, desligar ou acordar um monitor muda quem fica com as teclas de brilho.
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.updateKeys()
+            self?.syncDisplay()
         }
         audio.onChange = { [weak self] in self?.outputChanged() }
         keys.handler = { [weak self] in self?.handle($0, $1, $2) }
@@ -42,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             signals.append(src)
         }
         enableLoginOnFirstRun()
+        if CommandLine.arguments.contains("--panel") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.togglePanel() } }
     }
 
     /// Liga o início automático uma única vez, só na cópia instalada; depois vale a escolha feita no menu.
@@ -57,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ n: Notification) { keys.setActive([]) }
 
     private func show(_ c: HUDContent) {
-        if !(classic && osd.show(c)) { hud.show(c) }
+        hud.show(c)
     }
 
     /// Volume: só com o som no Dell. Brilho: sempre que o Dell estiver ligado.
@@ -68,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func outputChanged() {
         updateKeys()
         updateIcon()
+        syncVolume()
         guard audio.isDell else { return }
         if let l = audio.takeCarry() { dell.adopt(l) } else { dell.refresh() }
     }
@@ -87,37 +92,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = icon.image
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        func add(_ title: String, _ action: Selector? = nil, on: Bool = false) {
-            let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-            i.target = self
-            i.state = on ? .on : .off
+    private func setUpPanel() {
+        model.setVolume = { [weak self] in self?.dell.set(Int($0.rounded())) }
+        model.toggleMute = { [weak self] in self?.dell.toggleMute(hud: false) }
+        model.setBrightness = { [weak self] in self?.light.set(to: $0) }
+        model.setValue = { [weak self] in self?.controls.set($0, $1) }
+        model.toggleLogin = { [weak self] in self?.toggleLogin() }
+        model.openPage = { [weak self] in
+            NSWorkspace.shared.open(DisplayInfo.page)
+            self?.panel.dismiss()
         }
-        add("Saída: \(audio.name)")
-        if audio.isDell {
-            add(state.map { "Volume: \($0.volume)" } ?? "O Dell não respondeu")
-            add("Mudo", #selector(toggleMute), on: state?.muted == true)
-        } else {
-            add("Volume: teclas com o macOS")
+        model.quit = { NSApp.terminate(nil) }
+        controls.onChange = { [weak self] code, value in
+            self?.model.values[code] = value
+            self?.model.pending.remove(code)
         }
-        add(DellBrightness.display == nil ? "Brilho: Dell desconectado" : "Brilho: teclas ativas no Dell")
-        if !keys.working { add("Falha ao ativar as teclas") }
-        menu.addItem(.separator())
-        add("Gráfico clássico do macOS", #selector(toggleClassic), on: classic)
-        add("Abrir ao iniciar sessão", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
-        add("Encerrar", #selector(quit))
     }
 
-    @objc private func toggleMute() { dell.toggleMute() }
-    @objc private func toggleClassic() {
-        classic.toggle()
-        if let state { show(.volume(state)) }
+    private func syncVolume() {
+        model.output = audio.name
+        model.isDell = audio.isDell
+        model.muted = state?.muted == true
+        if !model.dragging { model.volume = state.map { Double($0.volume) } }
     }
-    @objc private func quit() { NSApp.terminate(nil) }
-    @objc private func toggleLogin() {
+
+    private func syncDisplay() {
+        let id = DellBrightness.display
+        model.connected = id != nil
+        model.info = id.flatMap(DisplayInfo.read)
+    }
+
+    @objc private func togglePanel() {
+        syncDisplay()
+        model.login = SMAppService.mainApp.status == .enabled
+        if model.connected, !panel.isVisible {
+            dell.refresh()
+            light.refresh()
+            controls.refresh(PanelModel.codes.filter { !model.pending.contains($0) })
+        }
+        let icon = item.button.flatMap { b in b.window?.convertToScreen(b.convert(b.bounds, to: nil)) }
+        panel.toggle(icon: icon)
+    }
+
+    private func toggleLogin() {
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch { NSAlert(error: error).runModal() }
+        model.login = SMAppService.mainApp.status == .enabled
     }
 }

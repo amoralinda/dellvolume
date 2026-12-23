@@ -15,6 +15,7 @@ final class DellVolume {
     private let queue = DellDDC.queue
     private let lock = NSLock()
     private var pendingDelta = 0
+    private var pendingVolume: Int?
     private var state: DellState?
     private var lastSync = Date.distantPast
     /// Chamado na thread principal. `nil` = monitor não respondeu. `showHUD` = veio de uma ação do usuário.
@@ -47,6 +48,16 @@ final class DellVolume {
         queue.async { self.apply(DellState(volume: min(100, max(0, Int((l.volume * 100).rounded()))), muted: l.muted), hud: false) }
     }
 
+    /// Volume direto, do controle deslizante. Só o último valor de um arrasto é enviado.
+    func set(_ volume: Int) {
+        lock.lock(); let idle = pendingVolume == nil; pendingVolume = min(100, max(0, volume)); lock.unlock()
+        guard idle else { return }
+        queue.async {
+            self.lock.lock(); let v = self.pendingVolume; self.pendingVolume = nil; self.lock.unlock()
+            if let v { self.apply(DellState(volume: v, muted: false), hud: false) }
+        }
+    }
+
     /// `delta` em níveis de 1/64.
     func change(by delta: Int) {
         lock.lock(); pendingDelta += delta; lock.unlock()
@@ -60,10 +71,10 @@ final class DellVolume {
         }
     }
 
-    func toggleMute() {
+    func toggleMute(hud: Bool = true) {
         queue.async {
-            guard let s = self.sync() else { return self.notify(nil, hud: true) }
-            self.apply(DellState(volume: s.volume, muted: !s.muted))
+            guard let s = self.sync() else { return self.notify(nil, hud: hud) }
+            self.apply(DellState(volume: s.volume, muted: !s.muted), hud: hud)
         }
     }
 

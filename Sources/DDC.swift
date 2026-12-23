@@ -11,7 +11,11 @@ private func IOAVServiceReadI2C(_ service: CFTypeRef, _ chip: UInt32, _ offset: 
 @_silgen_name("IOAVServiceWriteI2C")
 private func IOAVServiceWriteI2C(_ service: CFTypeRef, _ chip: UInt32, _ offset: UInt32, _ buf: UnsafeMutableRawPointer, _ size: UInt32) -> IOReturn
 
-enum VCP: UInt8 { case brightness = 0x10, volume = 0x62 }
+enum VCP: UInt8 {
+    case brightness = 0x10, volume = 0x62, sharpness = 0x87
+    // Códigos próprios da Dell, identificados por teste.
+    case audioProfile = 0x69, spatialAudio = 0x94, hdrMode = 0xF0
+}
 
 /// Fala DDC/CI somente com o Dell S3225QC. Usar sempre a partir de uma única fila.
 final class DellDDC {

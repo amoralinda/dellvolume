@@ -3,18 +3,18 @@ import SwiftUI
 
 /// O que o indicador mostra. `level` vai de 0 a 64; `nil` = o monitor não respondeu.
 struct HUDContent {
-    let symbol: String, level: Int?, classicImage: Int64
+    let symbol: String, level: Int?
     private static let error = "exclamationmark.triangle.fill"
 
     static func volume(_ s: DellState?) -> HUDContent {
-        guard let s else { return .init(symbol: error, level: nil, classicImage: 0) }
+        guard let s else { return .init(symbol: error, level: nil) }
         let silent = s.muted || s.volume == 0
         return .init(symbol: silent ? "speaker.slash.fill" : "speaker.wave.3.fill",
-                     level: s.muted ? 0 : DellVolume.level(s.volume), classicImage: silent ? 4 : 3)
+                     level: s.muted ? 0 : DellVolume.level(s.volume))
     }
 
     static func brightness(_ v: Double?) -> HUDContent {
-        .init(symbol: v == nil ? error : "sun.max.fill", level: v.map { Int(($0 * 64).rounded()) }, classicImage: 1)
+        .init(symbol: v == nil ? error : "sun.max.fill", level: v.map { Int(($0 * 64).rounded()) })
     }
 }
 
@@ -28,7 +28,7 @@ private struct HUDView: View {
     var body: some View {
         VStack(spacing: 0) {
             // No sol, os raios não devem sumir com o nível baixo.
-            Image(systemName: model.content.symbol, variableValue: model.content.classicImage == 1 ? 1 : Double(level) / Double(DellVolume.levels))
+            Image(systemName: model.content.symbol, variableValue: model.content.symbol == "sun.max.fill" ? 1 : Double(level) / Double(DellVolume.levels))
                 .font(.system(size: 68, weight: .regular))
                 .frame(maxHeight: .infinity)
             if model.content.level == nil {

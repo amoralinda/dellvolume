@@ -8,8 +8,9 @@ final class DellBrightness {
     private let canChange: CanChange?, get: Get?, set: Set?
     private let lock = NSLock()
     private var pendingDelta = 0
+    private var pendingValue: Double?
     /// Brilho de 0 a 1, na thread principal; `nil` = não foi possível ajustar.
-    var onChange: ((Double?) -> Void)?
+    var onChange: ((Double?, _ showHUD: Bool) -> Void)?
 
     init() {
         let h = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
@@ -40,6 +41,22 @@ final class DellBrightness {
         return DellDDC.shared.write(.brightness, Int((value * 100).rounded()))
     }
 
+    func refresh() {
+        DellDDC.queue.async { let v = self.read(); DispatchQueue.main.async { self.onChange?(v, false) } }
+    }
+
+    /// Brilho direto, do controle deslizante. Só o último valor de um arrasto é enviado.
+    func set(to value: Double) {
+        lock.lock(); let idle = pendingValue == nil; pendingValue = min(1, max(1.0 / 64, value)); lock.unlock()
+        guard idle else { return }
+        DellDDC.queue.async {
+            self.lock.lock(); let v = self.pendingValue; self.pendingValue = nil; self.lock.unlock()
+            guard let v else { return }
+            let ok = self.write(v)
+            DispatchQueue.main.async { self.onChange?(ok ? v : nil, false) }
+        }
+    }
+
     /// `delta` em níveis de 1/64. Nunca chega a zero, para a tela não apagar.
     func change(by delta: Int) {
         lock.lock(); pendingDelta += delta; lock.unlock()
@@ -51,7 +68,7 @@ final class DellBrightness {
                 let target = Double(min(64, max(1, Int((now * 64).rounded()) + d))) / 64
                 if self.write(target) { result = target }
             }
-            DispatchQueue.main.async { self.onChange?(result) }
+            DispatchQueue.main.async { self.onChange?(result, true) }
         }
     }
 }
