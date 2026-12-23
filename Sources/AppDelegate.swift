@@ -83,8 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateIcon() {
-        let symbol = !audio.isDell ? "speaker" : state?.muted == true ? "speaker.slash.fill" : "speaker.wave.2.fill"
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Volume do Dell")
+        let icon: StatusIcon = !audio.isDell ? .other : state?.muted == true ? .muted : .dell
+        item.button?.image = icon.image
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

@@ -28,6 +28,7 @@ Se o app for morto à força, abra-o e encerre-o de novo, ou reinicie o Mac, par
 - O indicador na tela usa Liquid Glass, com uma variante privada do NSGlassEffectView para a refração e CABackdropLayer para o miolo fosco (sem elas, usa o vidro padrão). O clássico do macOS (framework privado OSD) é opcional, no menu.
 - `DellVolume --hud` mostra o indicador sem mexer no monitor.
 - Mudo: zera o volume e restaura o valor anterior ao apertar de novo. Aumentar o volume também tira do mudo.
+- Ícone na barra: monitor com ondas (som no Dell), com "x" (mudo) ou vazio (outra saída).
 - O início automático é ligado na primeira abertura a partir de Aplicativos; dá para desligar no menu do app.
 
 Teste do monitor (muda volume e mudo por um instante e restaura):
