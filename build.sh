@@ -15,7 +15,8 @@ if [ -f AppIcon.png ]; then
 fi
 cp Info.plist "$APP/Contents/"
 swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 Sources/*.swift -o "$APP/Contents/MacOS/DellVolume"
-# Um certificado estável preserva a permissão de Acessibilidade entre compilações; "-" é assinatura local.
-ID=$(security find-identity -v -p codesigning | awk '/^ *1\)/{print $2}')
+# Assina com o primeiro certificado encontrado; "-" é assinatura local, sem identidade.
+# Para distribuir, use SIGN_ID=-: o certificado leva o nome do titular e da empresa dentro do app.
+ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/^ *1\)/{print $2}')}
 codesign --force --sign "${ID:--}" "$APP"
 echo "Pronto: $APP"
